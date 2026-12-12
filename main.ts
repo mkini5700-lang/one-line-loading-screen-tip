@@ -95,9 +95,12 @@ function scoreCandidate(c: Candidate): number {
   if (choreWords[c.chore].some((w) => text.toLowerCase().includes(w))) score += 10;
 
   // 3. Turns once, cleanly: an em dash carries the turn, and the twist
-  // phrase lands after it, so the joke reads in one breath.
+  // phrase lands after it, so the joke reads in one breath. The position
+  // check matters: a twist that appears before the dash is setup, not
+  // a turn, so it earns nothing here.
   const dashAt = text.indexOf("—");
-  if (dashAt > 0 && text.toLowerCase().includes(c.twist.toLowerCase())) score += 15;
+  const twistAt = text.toLowerCase().indexOf(c.twist.toLowerCase());
+  if (dashAt > 0 && twistAt > dashAt) score += 15;
 
   // Rule of three inside the setup sharpens the turn (chair/shelf/lifestyle).
   const commas = (text.match(/,/g) ?? []).length;
@@ -143,12 +146,13 @@ function pickTip(): string {
   const scored = CANDIDATES.map((c) => ({ candidate: c, score: scoreCandidate(c) }));
   scored.sort((a, b) => b.score - a.score);
   const winner = scored[0];
-  // Every candidate must pass the gate; the winner must be strictly best.
+  // Every candidate must pass the gate. A tie on score no longer fails
+  // the whole entry: the shorter line wins (quotable beats wordy), and
+  // an exact tie keeps the earlier candidate, so the choice is stable.
   for (const { candidate } of scored) validateTip(candidate.text);
-  if (scored.length > 1 && winner.score === scored[1].score) {
-    throw new Error("no clear winner among candidates");
-  }
-  return winner.candidate.text;
+  const tied = scored.filter((s) => s.score === winner.score);
+  tied.sort((a, b) => a.candidate.text.length - b.candidate.text.length);
+  return tied[0].candidate.text;
 }
 
 function resolveOutputDir(): string {
